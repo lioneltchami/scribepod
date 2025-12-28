@@ -4,6 +4,7 @@
   "description": "",
   "scripts": {
     "start": "npx tsx ./scribepod.ts",
+    "generate": "npx tsx ./scribepod-improved.ts",
     "start-reason-dev": "nodemon --watch 'reason/**' --ext 'ts,json' --exec npm run start-reason",
     "start-reason": "npx tsx ./reason/server.ts",
     "start-api": "npx tsx ./api/server.ts",

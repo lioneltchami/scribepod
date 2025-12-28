@@ -41,10 +41,57 @@ export const getSections = (tex: string): Section[] => {
   return processedSections;
 }
 
-// TODO(whoamikidding): Render the title through something more reliable (like the arxiv ID)
-export const getTitle = (tex) => {
-  const title = tex.split('\\title{')[1] && tex.split('\\title{')[1].split('}')[0];
-  return title;
+/**
+ * Extract paper title from LaTeX with multiple fallback strategies
+ * Handles nested braces, arxiv ID extraction, and folder name fallback
+ */
+export const getTitle = (tex: string, folderName?: string): string => {
+  // Strategy 1: Extract from \title{} command (handles nested braces)
+  const titleMatch = tex.match(/\\title\s*{([^}]*(?:{[^}]*}[^}]*)*)}/);
+  if (titleMatch && titleMatch[1]) {
+    let title = titleMatch[1].trim();
+
+    // Clean up LaTeX commands
+    title = title.replace(/\\[a-zA-Z]+{([^}]*)}/g, '$1'); // Remove \command{text} -> text
+    title = title.replace(/\\[a-zA-Z]+/g, ''); // Remove remaining \commands
+    title = title.replace(/[{}]/g, ''); // Remove remaining braces
+    title = title.replace(/\s+/g, ' ').trim(); // Normalize whitespace
+
+    if (title.length > 0) {
+      return title;
+    }
+  }
+
+  // Strategy 2: Look for arxiv ID pattern (e.g., 1706.03762)
+  const arxivMatch = tex.match(/(\d{4}\.\d{4,5})/);
+  if (arxivMatch) {
+    return `arXiv:${arxivMatch[1]}`;
+  }
+
+  // Strategy 3: Extract from \begin{center} blocks (sometimes titles are here)
+  const centerMatch = tex.match(/\\begin{center}.*?\\textbf{([^}]+)}/s);
+  if (centerMatch && centerMatch[1]) {
+    let title = centerMatch[1].trim();
+    title = title.replace(/\\[a-zA-Z]+/g, '').trim();
+    if (title.length > 0) {
+      return title;
+    }
+  }
+
+  // Strategy 4: Use folder name if provided
+  if (folderName && folderName !== '') {
+    // Clean up folder name
+    const cleanName = folderName
+      .replace(/[-_]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (cleanName.length > 0) {
+      return cleanName;
+    }
+  }
+
+  // Strategy 5: Last resort
+  return 'Untitled Paper';
 }
 
 // For each folder in the papers folder, get all of the sections and their corresponding text
@@ -68,7 +115,7 @@ export const getAllPapers = async (folder: string): Promise<ArxivData> => {
     }
 
     const sections = getSections(allOfTheTexInTheFolder);
-    const title = getTitle(allOfTheTexInTheFolder) || folder;
+    const title = getTitle(allOfTheTexInTheFolder, folder);
     arxivData[title] = sections;
   }
   return arxivData;
